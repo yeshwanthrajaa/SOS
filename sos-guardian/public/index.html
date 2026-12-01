@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>SOS Guardian – Smart Emergency Alert System</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0F172A">
+  <link rel="stylesheet" href="css/styles.css">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SOS Guardian">
+    <link rel="apple-touch-icon" href="assets/icon.svg">
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('sw.js').catch(err => console.error('SW registration failed:', err));
+        });
+      }
+    </script>
+</head>
+<body>
+
+  <!-- Mobile Viewport Shell -->
+  <div class="app-viewport">
+    
+    <!-- Test Mode Global Warning Banner -->
+    <div id="testModeBanner" class="test-mode-banner">
+      <span>⚠️ TEST MODE ACTIVE &mdash; Dispatches will not alert real emergency contacts</span>
+    </div>
+
+    <!-- Header Navigation -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">SOS Guardian</div>
+          <div class="brand-subtitle">Smart Emergency Alert</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btnOpenDevices" class="icon-btn" title="Nearby Devices & Wearables">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6.5 6.5 17.5 17.5 12 23V1l5.5 5.5-11 11"/>
+          </svg>
+          <span class="badge-dot"></span>
+        </button>
+        <button id="btnOpenSettings" class="icon-btn" title="Emergency Settings & Contacts">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Active View -->
+    <main class="main-screen">
+      
+      <!-- Top Status Indicators Bar -->
+      <section class="status-strip">
+        <div id="statusPillGps" class="status-pill" title="GPS Location Fix Status">
+          <span class="pill-icon">📍</span>
+          <span class="pill-title">GPS Fix</span>
+          <span class="pill-value warning">Acquiring...</span>
+        </div>
+        <div id="statusPillContact" class="status-pill" title="Configured Emergency Contact">
+          <span class="pill-icon">👤</span>
+          <span class="pill-title">Contact</span>
+          <span class="pill-value success">Active</span>
+        </div>
+        <div id="statusPillDevices" class="status-pill" title="Connected Bluetooth Peripherals">
+          <span class="pill-icon">📡</span>
+          <span class="pill-title">Gadgets</span>
+          <span class="pill-value">1 Connected</span>
+        </div>
+        <div id="statusPillBattery" class="status-pill" title="Device Battery Level & Power Health">
+          <span class="pill-icon" id="batteryIcon">🔋</span>
+          <span class="pill-title">Battery</span>
+          <span id="pillBatteryVal" class="pill-value success">100%</span>
+        </div>
+      </section>
+
+      <!-- Center Zone: Tap Sequence Tracker & Giant SOS Button -->
+      <section class="sos-button-wrapper">
+        
+        <!-- Live Visual Tap Progression Badge -->
+        <div id="tapFeedbackBadge" class="tap-feedback-badge">
+          <div id="tapDots" class="tap-dots">
+            <div class="tap-dot"></div>
+            <div class="tap-dot"></div>
+            <div class="tap-dot"></div>
+          </div>
+          <span id="tapFeedbackText">Ready (Tap 1x, 2x, or 3x)</span>
+        </div>
+
+        <!-- Animated Pulse Rings -->
+        <div class="sos-pulse-ring-outer"></div>
+        <div class="sos-pulse-ring"></div>
+
+        <!-- The Large Circular SOS Button -->
+        <button id="sosButton" class="sos-button" aria-label="Emergency SOS Button">
+          <span class="sos-text">SOS</span>
+          <span class="sos-subtext">TAP TO ALERT</span>
+        </button>
+
+      </section>
+
+      <!-- Emergency Legend & Instructions Card -->
+      <section class="instructions-card">
+        <div class="instructions-header">
+          <span>Tap Recognition Guide</span>
+          <span style="font-size: 10px; opacity: 0.7;">Window: 850ms</span>
+        </div>
+        <div class="emergency-modes-grid">
+          <div class="mode-badge mode-crime" data-mode="crime" title="Click to test 1x Crime">
+            <span class="mode-taps" style="color: var(--color-crime);">1x TAP</span>
+            <span class="mode-label">Crime & Safety</span>
+          </div>
+          <div class="mode-badge mode-medical" data-mode="medical" title="Click to test 2x Medical">
+            <span class="mode-taps" style="color: var(--color-medical);">2x TAPS</span>
+            <span class="mode-label">Medical Aid</span>
+          </div>
+          <div class="mode-badge mode-fire" data-mode="fire" title="Click to test 3x Fire">
+            <span class="mode-taps" style="color: var(--color-fire);">3x TAPS</span>
+            <span class="mode-label">Fire Rescue</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quick Emergency Toolkit -->
+      <section class="tools-card">
+        <div class="tools-header">
+          <div class="tools-title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+            </svg>
+            <span>Emergency Toolkit</span>
+          </div>
+          <span class="tools-badge">Fast Response</span>
+        </div>
+
+        <div class="tools-grid">
+          <!-- Tool 1: Strobe / Light -->
+          <button id="btnToolStrobe" class="tool-tile" type="button" aria-label="Flashlight and Strobe Beacon">
+            <div class="tool-tile-icon torch-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+              </svg>
+            </div>
+            <div class="tool-tile-content">
+              <span class="tool-tile-title">Strobe / Light</span>
+              <span id="toolStrobeStatus" class="tool-tile-subtitle">Torch & SOS Beacon</span>
+            </div>
+          </button>
+
+          <!-- Tool 2: Safety Whistle -->
+          <button id="btnToolWhistle" class="tool-tile" type="button" aria-label="Loud Emergency Audio Whistle">
+            <div class="tool-tile-icon whistle-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+              </svg>
+            </div>
+            <div class="tool-tile-content">
+              <span class="tool-tile-title">Loud Whistle</span>
+              <span id="toolWhistleStatus" class="tool-tile-subtitle">Piercing Alarm</span>
+            </div>
+          </button>
+
+          <!-- Tool 3: Quick Location Share -->
+          <button id="btnToolShare" class="tool-tile" type="button" aria-label="Share Current GPS Location">
+            <div class="tool-tile-icon share-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="18" cy="5" r="3"/>
+                <circle cx="6" cy="12" r="3"/>
+                <circle cx="18" cy="19" r="3"/>
+                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+              </svg>
+            </div>
+            <div class="tool-tile-content">
+              <span class="tool-tile-title">Share GPS</span>
+              <span class="tool-tile-subtitle">1-Tap Send Fix</span>
+            </div>
+          </button>
+
+          <!-- Tool 4: Direct 1-Tap Trigger -->
+          <button id="btnToolDirect" class="tool-tile" type="button" aria-label="Direct Instant Emergency Dispatch">
+            <div class="tool-tile-icon direct-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+              </svg>
+            </div>
+            <div class="tool-tile-content">
+              <span class="tool-tile-title">Direct SOS</span>
+              <span class="tool-tile-subtitle">Instant Dispatch</span>
+            </div>
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- =====================================================================
+         Cancellation Countdown Overlay
+         ===================================================================== -->
+    <div id="countdownOverlay" class="countdown-overlay">
+      <div class="countdown-header">
+        <div id="countdownBanner" class="alert-type-banner crime">
+          ⚠️ Crime Emergency Detected
+        </div>
+        <h2 style="font-size: 20px; font-weight: 800;">Initiating Emergency Alert</h2>
+        <p style="font-size: 13px; color: var(--text-secondary); margin-top: 6px;">
+          Alerting emergency contacts via SMS, WhatsApp, and Call
+        </p>
+      </div>
+
+      <div class="countdown-timer-circle" id="countdownNumber">
+        4
+      </div>
+
+      <!-- Live Video Recording Indicator during Alarm -->
+      <div id="countdownVideoNotice" class="countdown-video-notice" style="display: none;">
+        <span class="video-rec-dot"></span>
+        <span id="countdownVideoText">Capturing Video & Audio Evidence...</span>
+      </div>
+
+      <div class="countdown-actions">
+        <button id="btnCancelEmergency" class="btn-cancel-emergency">
+          CANCEL / FALSE ALARM
+        </button>
+        <button id="btnSkipCountdown" class="btn-skip-countdown">
+          Send Alert Immediately &rarr;
+        </button>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         Transparent Outcome Tracker Modal (Step-by-Step Dispatch)
+         ===================================================================== -->
+    <div id="outcomeModal" class="overlay-screen">
+      <div class="overlay-header">
+        <div class="overlay-title">Emergency Alert Dispatch Report</div>
+        <button id="btnCloseOutcome" class="icon-btn" title="Close Report">✕</button>
+      </div>
+      <div class="overlay-body">
+        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">
+          Action pipeline outcome tracker. All intents dispatched in compliance with OS security boundaries.
+        </p>
+
+        <div id="outcomeTrackerList" class="steps-tracker">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="disclaimer-box">
+          <strong>Transparency Guarantee:</strong> Android and iOS platform sandboxes require user confirmation before transmitting SMS, placing phone calls, or sending WhatsApp texts. Actions marked <em>LAUNCHED</em> have opened the respective platform intent with payload attached.
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         Nearby Devices Screen (Web Bluetooth & Wearables)
+         ===================================================================== -->
+    <div id="devicesScreen" class="overlay-screen">
+      <div class="overlay-header">
+        <div class="overlay-title">Nearby Bluetooth Devices & Gadgets</div>
+        <button class="icon-btn btn-close-overlay" data-target="devicesScreen">✕</button>
+      </div>
+      <div class="overlay-body">
+        <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.4;">
+          Real-time Bluetooth discovery and live connection to nearby <strong>smartphones, tablets, laptops, smartwatches, and emergency panic gadgets</strong>.
+        </p>
+
+        <!-- Discovery Guide Box -->
+        <div class="ble-discovery-guide">
+          <div class="guide-title">💡 How to Make Nearby Devices Visible:</div>
+          <ul class="guide-list">
+            <li><strong>Mobiles & Tablets:</strong> Open <em>Settings &rarr; Bluetooth</em> so your phone/tablet enters active advertising mode.</li>
+            <li><strong>Laptops & Computers:</strong> Ensure Bluetooth is turned on and set to discoverable.</li>
+            <li><strong>Wearables & Fobs:</strong> Ensure pairing or beacon broadcast mode is active.</li>
+          </ul>
+        </div>
+
+        <div class="ble-actions-stack" style="display: flex; flex-direction: column; gap: 8px; margin-top: 14px;">
+          <button id="btnScanBle" class="btn-primary" style="display: flex; align-items: center; justify-content: center; gap: 8px;">
+            <span>📡</span>
+            <span id="txtScanBle">Scan & Pair Nearby Device</span>
+          </button>
+          <button id="btnPassiveScanBle" class="btn-secondary" style="display: flex; align-items: center; justify-content: center; gap: 8px;">
+            <span>🔍</span>
+            <span id="txtPassiveScanBle">Live Scan Unpaired Devices</span>
+          </button>
+        </div>
+
+        <!-- Passive scan status bar -->
+        <div id="passiveScanStatus" class="passive-scan-bar" style="display:none;">
+          <span class="passive-scan-dot"></span>
+          <span id="passiveScanStatusText">Scanning for nearby unpaired devices…</span>
+          <button id="btnStopPassiveScan" class="passive-scan-stop">Stop</button>
+        </div>
+
+        <div class="ble-demo-toggle-row">
+          <label for="toggleBleDemo" style="font-size: 12px; color: var(--text-secondary); cursor: pointer;">
+            Show Simulated Demo Gadgets (Offline Testing)
+          </label>
+          <input id="toggleBleDemo" type="checkbox" style="transform: scale(1.1); cursor: pointer;">
+        </div>
+
+        <!-- ── Paired Devices Section ── -->
+        <div class="ble-section-header" id="pairedSectionHeader">
+          <span class="ble-section-icon">🔗</span>
+          <span class="ble-section-title">Paired Devices</span>
+          <span id="pairedCount" class="ble-section-count">0</span>
+        </div>
+        <div id="pairedDevicesContainer" class="devices-list">
+          <!-- paired devices injected here -->
+        </div>
+
+        <!-- ── Nearby Unpaired Devices Section ── -->
+        <div class="ble-section-header" id="unpairedSectionHeader" style="margin-top:16px;">
+          <span class="ble-section-icon">📶</span>
+          <span class="ble-section-title">Nearby Unpaired Devices</span>
+          <span id="unpairedCount" class="ble-section-count">0</span>
+        </div>
+        <div id="unpairedDevicesContainer" class="devices-list">
+          <!-- unpaired nearby devices injected here -->
+        </div>
+
+        <!-- keep legacy id for older code paths -->
+        <div id="devicesListContainer" style="display:none;"></div>
+
+        <div style="margin-top: 24px; padding: 14px; background: var(--bg-card); border-radius: var(--radius-md); font-size: 11px; color: var(--text-muted); line-height: 1.5;">
+          <strong>Real-Time Web Bluetooth:</strong> Uses standard GATT (Battery 0x180F, Device Info 0x180A, Immediate Alert 0x1802). Passive background scan uses experimental <code>requestLEScan</code> (Chrome flags). Requires HTTPS or localhost.
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         Settings & Contact Setup Screen
+         ===================================================================== -->
+    <div id="settingsScreen" class="overlay-screen">
+      <div class="overlay-header">
+        <div class="overlay-title">Emergency Settings</div>
+        <button class="icon-btn btn-close-overlay" data-target="settingsScreen">✕</button>
+      </div>
+      <div class="overlay-body">
+        
+        <h3 style="font-size: 14px; font-weight: 700; margin-bottom: 12px; color: var(--color-crime);">
+          Emergency Contacts
+        </h3>
+        <div class="input-helper" style="margin-bottom: 12px;">Contacts are stored in this browser on this device. Add real recipients before using SOS.</div>
+
+        <div class="contacts-table-wrap">
+          <table class="contacts-table">
+            <thead>
+              <tr>
+                <th scope="col">Priority</th>
+                <th scope="col">Name</th>
+                <th scope="col">Phone</th>
+                <th scope="col">Relationship</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="emergencyContactsList">
+              <tr><td colspan="5" class="contacts-empty">No emergency contacts saved.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="contactName">Name</label>
+          <input id="contactName" type="text" class="form-input" placeholder="e.g. Jane Doe">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="contactCountryCode">Country Calling Code</label>
+          <div class="phone-input-row">
+            <select id="contactCountryCode" class="form-input" required>
+              <option value="">Select country code</option>
+            </select>
+            <input id="contactPhone" type="tel" inputmode="numeric" class="form-input" placeholder="National number">
+          </div>
+          <div class="input-helper">Choose a country from the dropdown, then enter the phone number without its country code.</div>
+          <div class="input-helper">When an SOS is dispatched, SMS and WhatsApp messages are sent automatically through the configured Twilio backend. WhatsApp requires an enabled Twilio sender and recipient opt-in. If the automatic send request fails, the alert report offers a manual WhatsApp option.</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="contactRelationship">Relationship</label>
+          <input id="contactRelationship" type="text" class="form-input" placeholder="e.g. Parent, Spouse, Security">
+        </div>
+
+        <button id="btnAddContact" class="btn-secondary" type="button">Add Emergency Contact</button>
+
+        <!-- Safe Diagnostic Feature Testing -->
+        <div style="margin: 20px 0 16px;">
+          <label class="form-label">Feature Tests (No SOS Triggered)</label>
+          <div class="input-helper">Add a saved contact first. Test WhatsApp sends a real message labeled TEST to the first contact and requires Test Mode off. The hosted site also requires Twilio setup, recipient allowlisting, and the private dispatch token.</div>
+          <div class="test-features-grid">
+            <button id="btnTestSms" class="test-btn" type="button">
+              <span>💬</span>
+              <span>Test SMS</span>
+            </button>
+            <button id="btnTestWa" class="test-btn" type="button">
+              <span>📱</span>
+              <span>Test WhatsApp</span>
+            </button>
+            <button id="btnTestCall" class="test-btn" type="button">
+              <span>📞</span>
+              <span>Test Call</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Detection & Safety Tuning -->
+        <h3 style="font-size: 14px; font-weight: 700; margin: 24px 0 12px;">
+          Safety, Location & Detection Settings
+        </h3>
+
+        <div class="form-group" style="padding: 10px 0; border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+            <div>
+              <label for="toggleLocationTracking" style="font-size: 13px; font-weight: 700;">Continuous Location (while app is open)</label>
+              <div class="input-helper">Opt-in GPS updates stay on this device and are shared only when you trigger an alert. Browsers may suspend tracking in the background; this is not a background safety service.</div>
+            </div>
+            <input id="toggleLocationTracking" type="checkbox" style="transform: scale(1.3);">
+          </div>
+          <div id="locationTrackingStatus" class="input-helper" role="status">Location tracking is off.</div>
+        </div>
+
+        <div class="form-group">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+            <label class="form-label">Tap Detection Window</label>
+            <span id="tapWindowVal" style="font-size: 12px; font-weight: 700;">850 ms</span>
+          </div>
+          <input id="tapWindowSlider" type="range" min="500" max="1500" step="50" value="850" style="width: 100%;">
+          <div class="input-helper">Time allowed between consecutive taps to distinguish single, double, or triple taps.</div>
+        </div>
+
+        <div class="form-group">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+            <label class="form-label">False Alarm Cancellation Countdown</label>
+            <span id="countdownVal" style="font-size: 12px; font-weight: 700;">4 s</span>
+          </div>
+          <input id="countdownSlider" type="range" min="0" max="10" step="1" value="4" style="width: 100%;">
+          <div class="input-helper">Seconds to cancel accidental button presses before dispatching alerts (0 to disable).</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="dispatchToken">Private Alert Dispatch Token</label>
+          <input id="dispatchToken" type="password" class="form-input" autocomplete="off" spellcheck="false">
+          <div class="input-helper">Required for automatic SMS/WhatsApp on the hosted website. Enter the same private token configured in Netlify. It is saved only in this browser's local settings; never put the token in public/js/config.js.</div>
+        </div>
+
+        <div class="form-group" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--border-subtle);">
+          <div>
+            <div style="font-size: 13px; font-weight: 700;">Test Mode (Simulation Only)</div>
+            <div class="input-helper">Logs actions safely without transmitting real emergency alerts.</div>
+          </div>
+          <input id="toggleTestMode" type="checkbox" style="transform: scale(1.3);">
+        </div>
+
+        <div class="form-group" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); margin-bottom: 20px;">
+          <div>
+            <div style="font-size: 13px; font-weight: 700;">Audible Emergency Siren</div>
+            <div class="input-helper">Plays pulsating alarm tone during countdown.</div>
+          </div>
+          <input id="toggleAudioAlert" type="checkbox" checked style="transform: scale(1.3);">
+        </div>
+
+        <div class="form-group" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border-subtle); margin-bottom: 20px;">
+          <div>
+            <div style="font-size: 13px; font-weight: 700;">Auto Video & Audio Evidence Capture</div>
+            <div class="input-helper">Automatically records camera video and microphone audio as evidence when the alarm starts. Saved securely in local device storage.</div>
+          </div>
+          <input id="toggleAutoVideoRecord" type="checkbox" checked style="transform: scale(1.3);">
+        </div>
+
+        <button id="btnSavePreferences" class="btn-primary" type="button">
+          Save Preferences
+        </button>
+
+        <button id="btnOpenLogs" class="btn-secondary" type="button">
+          View Incident Audit Log
+        </button>
+
+        <button id="btnOpenRecordings" class="btn-secondary" type="button" style="margin-top: 8px;">
+          View Video & Audio Evidence Vault
+        </button>
+
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         Incident Audit Log Screen
+         ===================================================================== -->
+    <div id="logsScreen" class="overlay-screen">
+      <div class="overlay-header">
+        <div class="overlay-title">Emergency Incident History</div>
+        <button class="icon-btn btn-close-overlay" data-target="logsScreen">✕</button>
+      </div>
+      <div class="overlay-body">
+        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">
+          Secure local device record of all emergency activations, GPS coordinates, and dispatch outcomes.
+        </p>
+
+        <div id="logsListContainer">
+          <!-- Populated dynamically -->
+        </div>
+
+        <button id="btnClearLogs" class="btn-secondary" style="margin-top: 20px; color: #F87171;">
+          Clear Incident History
+        </button>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         Live Emergency Video & Audio Recording Floating Viewfinder
+         ===================================================================== -->
+    <div id="liveVideoOverlay" class="live-video-overlay" style="display: none;">
+      <div class="live-video-container">
+        <video id="emergencyLiveVideo" autoplay playsinline muted></video>
+        <div class="live-video-bar">
+          <div class="live-video-status">
+            <span class="video-rec-dot"></span>
+            <span class="live-video-label">REC EVIDENCE</span>
+            <span id="liveVideoTimer" class="live-video-timer">00:00</span>
+          </div>
+          <button id="btnStopVideoRecording" class="btn-stop-rec" title="Stop & Save Video Evidence">
+            Stop & Save
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         Video & Audio Evidence Vault Modal
+         ===================================================================== -->
+    <div id="recordingsModal" class="overlay-screen">
+      <div class="overlay-header">
+        <div class="overlay-title">Video & Audio Evidence Vault</div>
+        <button class="icon-btn btn-close-overlay" data-target="recordingsModal">✕</button>
+      </div>
+      <div class="overlay-body">
+        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.4;">
+          Secure local device store of all video and audio captured when emergency alarms are activated. Recordings never leave this device without your consent.
+        </p>
+
+        <!-- Active Player Preview (when a recording is selected) -->
+        <div id="activeVideoPlayerContainer" class="video-player-container" style="display: none;">
+          <div class="video-player-title" id="activeVideoTitle">Playing Evidence Clip</div>
+          <video id="recordingsPlaybackVideo" controls playsinline style="width: 100%; border-radius: var(--radius-md); background: #000000; margin-bottom: 10px; max-height: 240px;"></video>
+          <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+            <button id="btnDownloadActiveVideo" class="btn-primary" style="flex: 1; padding: 10px; font-size: 13px;">
+              ⬇️ Download Evidence File
+            </button>
+            <button id="btnCloseActiveVideo" class="btn-secondary" style="padding: 10px 16px; font-size: 13px;">
+              Close Player
+            </button>
+          </div>
+        </div>
+
+        <div id="recordingsListContainer">
+          <!-- Populated dynamically -->
+        </div>
+
+        <button id="btnClearAllRecordings" class="btn-secondary" style="margin-top: 20px; color: #F87171;">
+          Clear All Video Evidence
+        </button>
+      </div>
+    </div>
+    <div id="strobeModal" class="overlay-screen">
+      <div class="overlay-header">
+        <div class="overlay-title">Flashlight & Strobe Beacon</div>
+        <button class="icon-btn btn-close-overlay" data-target="strobeModal">✕</button>
+      </div>
+      <div class="overlay-body">
+        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
+          High-visibility visual signaling for search & rescue, night safety, and distress deterrence.
+        </p>
+
+        <!-- Hardware Torch Button -->
+        <button id="btnToggleHardwareTorch" class="btn-secondary" style="margin-bottom: 20px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+          <span>🔦</span>
+          <span id="txtTorchBtn">Turn On Camera Torch</span>
+        </button>
+
+        <h4 style="font-size: 13px; font-weight: 700; margin-bottom: 10px; color: var(--text-primary);">
+          Fullscreen Screen Strobe
+        </h4>
+
+        <div class="form-group">
+          <label class="form-label">Signal Pattern</label>
+          <div class="segmented-control">
+            <button class="seg-btn active" data-strobe-mode="fast">Rapid (14Hz)</button>
+            <button class="seg-btn" data-strobe-mode="sos">SOS Morse (... --- ...)</button>
+            <button class="seg-btn" data-strobe-mode="beacon">Steady Lantern</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Strobe Color</label>
+          <div class="color-options-row">
+            <button class="color-choice-btn active" data-color="#FFFFFF" style="background: #FFFFFF;" title="White Flash"></button>
+            <button class="color-choice-btn" data-color="#EF4444" style="background: #EF4444;" title="Red Alert"></button>
+            <button class="color-choice-btn" data-color="#3B82F6" style="background: #3B82F6;" title="Blue Emergency"></button>
+            <button class="color-choice-btn" data-color="#F59E0B" style="background: #F59E0B;" title="Amber Caution"></button>
+          </div>
+        </div>
+
+        <button id="btnLaunchScreenStrobe" class="btn-primary" style="margin-top: 10px;">
+          Start Fullscreen Strobe
+        </button>
+        <p style="font-size: 11px; color: var(--text-muted); margin-top: 8px; text-align: center;">
+          Tap anywhere or press back to exit fullscreen strobe.
+        </p>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         Loud Safety Whistle Modal
+         ===================================================================== -->
+    <div id="whistleModal" class="overlay-screen">
+      <div class="overlay-header">
+        <div class="overlay-title">Loud Emergency Whistle</div>
+        <button class="icon-btn btn-close-overlay" data-target="whistleModal">✕</button>
+      </div>
+      <div class="overlay-body" style="text-align: center;">
+        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">
+          Synthesizes dual-frequency 2.8kHz pealess safety whistle acoustics (Fox 40 style) to penetrate ambient noise and alert nearby people.
+        </p>
+
+        <!-- Big Whistle Blast Button -->
+        <div class="whistle-button-wrap">
+          <button id="btnWhistleToggleBig" class="whistle-big-btn" aria-label="Toggle Safety Whistle">
+            <div class="whistle-waves">
+              <span></span><span></span><span></span>
+            </div>
+            <span class="whistle-big-icon">📢</span>
+            <span id="txtWhistleBig" class="whistle-big-text">START WHISTLE</span>
+          </button>
+        </div>
+
+        <div class="form-group" style="text-align: left; margin-top: 24px;">
+          <label class="form-label">Whistle Mode</label>
+          <div class="segmented-control">
+            <button class="seg-btn active" data-whistle-mode="continuous">Continuous Blast</button>
+            <button class="seg-btn" data-whistle-mode="sos">SOS Morse (... --- ...)</button>
+            <button class="seg-btn" data-whistle-mode="pulse">Rapid Pulse</button>
+          </div>
+        </div>
+
+        <div class="disclaimer-box" style="margin-top: 20px; text-align: left;">
+          <strong>Acoustic Alert:</strong> Keep phone volume at max for maximum range. Works completely offline through the Web Audio synthesizer without internet.
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         Instant Direct SOS Modal (Skip Tap Counter)
+         ===================================================================== -->
+    <div id="directSosModal" class="overlay-screen">
+      <div class="overlay-header">
+        <div class="overlay-title">Instant SOS Dispatch</div>
+        <button class="icon-btn btn-close-overlay" data-target="directSosModal">✕</button>
+      </div>
+      <div class="overlay-body">
+        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
+          Select your emergency category directly to immediately trigger the alert pipeline without waiting for multi-tap sequences:
+        </p>
+
+        <div class="direct-sos-list">
+          <button class="direct-sos-btn direct-sos-crime" data-emergency="crime">
+            <div class="direct-icon-wrap">🚨</div>
+            <div class="direct-info">
+              <span class="direct-title">Crime & Safety Emergency</span>
+              <span class="direct-desc">Immediate personal danger, threat, or crime</span>
+            </div>
+            <span class="direct-arrow">&rarr;</span>
+          </button>
+
+          <button class="direct-sos-btn direct-sos-medical" data-emergency="medical">
+            <div class="direct-icon-wrap">🚑</div>
+            <div class="direct-info">
+              <span class="direct-title">Medical Assistance</span>
+              <span class="direct-desc">Severe injury, heart attack, sudden illness</span>
+            </div>
+            <span class="direct-arrow">&rarr;</span>
+          </button>
+
+          <button class="direct-sos-btn direct-sos-fire" data-emergency="fire">
+            <div class="direct-icon-wrap">🔥</div>
+            <div class="direct-info">
+              <span class="direct-title">Fire & Rescue</span>
+              <span class="direct-desc">Active fire, smoke entrapment, explosion</span>
+            </div>
+            <span class="direct-arrow">&rarr;</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fullscreen Visual Screen Strobe Overlay -->
+    <div id="screenStrobeOverlay" class="screen-strobe-overlay" aria-label="Screen Strobe Active. Tap to dismiss.">
+      <div class="strobe-dismiss-hint">TAP ANYWHERE TO STOP STROBE</div>
+    </div>
+
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/config.js"></script>
+  <script src="js/country_codes.js"></script>
+  <script src="js/storage_service.js"></script>
+  <script src="js/location_service.js"></script>
+  <script src="js/tap_detector.js"></script>
+  <script src="js/video_evidence_service.js"></script>
+  <script src="js/emergency_tools.js"></script>
+  <script src="js/alert_service.js"></script>
+  <script src="js/bluetooth_service.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/link_handler.js"></script>
+</body>
+</html>

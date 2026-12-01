@@ -1,0 +1,9 @@
+{
+  "name": "sos-guardian-netlify",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Netlify Functions for SOS Guardian emergency dispatch",
+  "dependencies": {
+    "twilio": "^5.0.0"
+  }
+}
